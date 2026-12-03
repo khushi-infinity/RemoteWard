@@ -1,0 +1,133 @@
+name: remoteward-pipeline
+
+x-aws-env: &aws-env
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  AWS_ENDPOINT_URL: http://localstack:4566
+  S3_BUCKET: remoteward-uploads
+  SQS_QUEUE_URL: http://localstack:4566/000000000000/remoteward-processing
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  networks:
+    - pipeline
+
+services:
+  localstack:
+    <<: *service-defaults
+    image: localstack/localstack:3.8
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: s3,sqs
+      AWS_DEFAULT_REGION: us-east-1
+      PERSISTENCE: "1"
+    volumes:
+      - ./infra/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+      - localstack-data:/var/lib/localstack
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:4566/_localstack/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    <<: *service-defaults
+    image: redis:7-alpine
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+      ]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    environment:
+      <<: *aws-env
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      REDIS_URL: redis://redis:6379
+      MAX_UPLOAD_BYTES: "52428800"
+      RATE_LIMIT_MAX: "120"
+      RATE_LIMIT_WINDOW_SECONDS: "60"
+      RESULT_TTL_SECONDS: "86400"
+      TRUST_PROXY: "true"
+      LOG_LEVEL: info
+    ports:
+      - "3000:3000"
+    depends_on:
+      localstack:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    environment:
+      <<: *aws-env
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      WORKER_CONCURRENCY: "4"
+      SQS_WAIT_SECONDS: "20"
+      SQS_MAX_MESSAGES: "10"
+      WORKER_MAX_RECEIVE_COUNT: "3"
+      WORKER_HEALTH_PORT: "3001"
+      RESULT_TTL_SECONDS: "86400"
+      LOG_LEVEL: info
+    # Two consumers by default; `docker compose up --scale worker=5` to go wider.
+    deploy:
+      replicas: 2
+    depends_on:
+      localstack:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+networks:
+  pipeline:
+    driver: bridge
+
+volumes:
+  localstack-data:

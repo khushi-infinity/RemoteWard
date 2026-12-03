@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: remoteward
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - redis.yaml
+  - api.yaml
+  - worker.yaml
+  - hpa.yaml
+  # - worker-keda-scaledobject.yaml  # needs KEDA; replaces the worker HPA
+
+# Create the credentials secret before applying (k8s/secret.example.yaml is a
+# template and is intentionally not listed here):
+#   kubectl -n remoteward create secret generic aws-credentials \
+#     --from-literal=AWS_ACCESS_KEY_ID=... --from-literal=AWS_SECRET_ACCESS_KEY=...

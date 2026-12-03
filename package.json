@@ -1,0 +1,26 @@
+{
+  "name": "remoteward-data-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Event-driven, high-volume data ingestion and processing pipeline (Express + S3 + SQS + Redis + Kubernetes)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*",
+    "api",
+    "worker"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run dev --workspace @remoteward/ingest-api",
+    "dev:worker": "npm run dev --workspace @remoteward/worker",
+    "up": "docker compose up --build -d",
+    "down": "docker compose down -v",
+    "ps": "docker compose ps",
+    "logs": "docker compose logs -f api worker",
+    "smoke": "bash scripts/smoke-test.sh",
+    "load": "bash scripts/load-test.sh"
+  }
+}

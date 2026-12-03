@@ -1,0 +1,19 @@
+{
+  "name": "@remoteward/worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SQS-driven worker: streams objects from S3, analyses them, caches results in Redis",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/client-sqs": "^3.1184.0",
+    "@remoteward/shared": "*",
+    "ioredis": "^6.1.1"
+  }
+}

@@ -1,0 +1,33 @@
+# Optional: scale the worker on SQS backlog instead of CPU.
+#
+# Why: CPU is a lagging signal for an I/O-bound consumer. Queue depth is the
+# actual backlog, so KEDA can add pods before latency degrades and scale to the
+# minimum when the queue is empty.
+#
+# Requires KEDA (https://keda.sh) installed in the cluster and IAM permissions
+# for the KEDA operator to read the queue (IRSA on EKS):
+#   helm repo add kedacore https://kedacore.github.io/charts
+#   helm install keda kedacore/keda -n keda --create-namespace
+#
+# Do not apply this together with the CPU-based worker HPA.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker-sqs
+  namespace: remoteward
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 2
+  maxReplicaCount: 30
+  pollingInterval: 15
+  cooldownPeriod: 120
+  triggers:
+    - type: aws-sqs-queue
+      authenticationRef:
+        name: keda-aws-credentials
+      metadata:
+        queueURL: https://sqs.us-east-1.amazonaws.com/000000000000/remoteward-processing
+        queueLength: "20" # target messages per replica
+        awsRegion: us-east-1
+        scaleOnUnprocessed: "true"

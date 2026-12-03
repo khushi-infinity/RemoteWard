@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pipeline-config
+  namespace: remoteward
+data:
+  AWS_REGION: us-east-1
+  # Replace with your bucket / queue. Leave AWS_ENDPOINT_URL unset for real AWS.
+  S3_BUCKET: remoteward-uploads
+  SQS_QUEUE_URL: https://sqs.us-east-1.amazonaws.com/000000000000/remoteward-processing
+  S3_UPLOAD_PREFIX: uploads
+  REDIS_URL: redis://redis:6379
+
+  HOST: 0.0.0.0
+  PORT: "3000"
+  TRUST_PROXY: "true"
+  MAX_UPLOAD_BYTES: "52428800"
+  RATE_LIMIT_MAX: "120"
+  RATE_LIMIT_WINDOW_SECONDS: "60"
+  RESULT_TTL_SECONDS: "86400"
+
+  WORKER_CONCURRENCY: "8"
+  SQS_WAIT_SECONDS: "20"
+  SQS_MAX_MESSAGES: "10"
+  WORKER_MAX_RECEIVE_COUNT: "3"
+  WORKER_HEALTH_PORT: "3001"
+
+  LOG_LEVEL: info
