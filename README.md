@@ -31,6 +31,7 @@ and deploys to Kubernetes with the included manifests.
 17. [Assignment requirements checklist](#17-assignment-requirements-checklist)
 18. [Submission checklist](#18-submission-checklist)
 19. [Trade-offs and next steps](#19-trade-offs-and-next-steps)
+20. [Screenshots](#20-screenshots)
 
 ---
 
@@ -986,3 +987,53 @@ docker compose down -v
 - Possible extensions: S3 event notifications instead of an explicit publish, a
   `GET /api/v1/jobs/:id/result` raw download, job cancellation, OpenTelemetry tracing,
   and a Grafana dashboard fed by the worker's `/stats`.
+
+---
+
+## 20. Screenshots
+
+These were captured from the Docker Compose stack from Section 4 (LocalStack + Redis +
+API + two workers) right after the two uploads in Section 5 — `pipeline-notes.txt` and
+`sales-report.csv`. The API answers with JSON, so each screenshot is a browser view of a
+real endpoint on the running stack; nothing is mocked or hand-edited.
+
+### 20.1 Health check — `GET /readyz`
+
+```bash
+curl -s http://localhost:3000/readyz
+```
+
+`{"status":"ready","checks":{"redis":"ok","storage":"ok"}}` means the API can reach
+both Redis and the S3 bucket, so it is safe to send uploads to it.
+
+![Readiness check: the API reports Redis and storage as ok](docs/screenshots/01-readiness.png)
+
+### 20.2 Recent jobs — `GET /api/v1/jobs?limit=2`
+
+```bash
+curl -s "http://localhost:3000/api/v1/jobs?limit=2"
+```
+
+Every upload is visible here the moment it is accepted (`status: queued`) and the same
+record is updated once the worker finishes (`status: completed`, plus `processedAt`).
+The list is served from Redis and never touches S3 or SQS.
+
+![Recent jobs list showing two completed uploads](docs/screenshots/02-jobs-list.png)
+
+### 20.3 A single job — `GET /api/v1/jobs/<jobId>`
+
+```bash
+curl -s "http://localhost:3000/api/v1/jobs/83215386-07b2-4207-8e07-d2647ff3a042"
+```
+
+Shows the job id, the state machine (`status`, `attempts`), the S3 pointer behind it
+(`bucket`, `key`, `contentType`, `sizeBytes`) and the timeline from upload to processing.
+
+![One job with its S3 pointer and timestamps](docs/screenshots/03-job-detail.png)
+
+### 20.4 The worker's analysis — the `result` block of the same response
+
+The worker streamed the object once to produce the checksum, the byte count, the detected
+content kind and the text statistics (this is the `processingMs: 3` job from Section 5.2).
+
+![Analysed result: sha256, content kind, text statistics and top words](docs/screenshots/04-job-result.png)
